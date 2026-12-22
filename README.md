@@ -18,6 +18,8 @@ Issue course certificates in Arabic or English, and let anyone verify them with 
 - يلغي الشهادة عند الحاجة، فتظهر ملغاة لكل من يتحقق منها
 - يصدّر الأسماء والرموز إلى ملف CSV يفتحه Excel بالعربية
 - يغيّر اللون والشعار واسم الموقّع من صفحة الإعدادات
+- يقبل تصميم شهادتك الخاص: ترفعه صورةً، ثم تسحب الاسم وبيانات الدورة ورمز QR إلى أماكنها
+- يضيف التواقيع والأختام برسمها على الشاشة أو برفع صورتها
 
 ### التركيب على Hostinger أو أي استضافة PHP
 
@@ -35,6 +37,8 @@ Issue course certificates in Arabic or English, and let anyone verify them with 
 
 من يملك رمز الشهادة يرى اسم صاحبها ودورتها. الرموز عشوائية ولا يمكن تخمينها عمليًا، ولا توجد صفحة عامة تعرض قائمة الأسماء.
 
+صورة التوقيع تظهر لكل من يفتح الشهادة، ويمكن نسخها. ما يثبت صحة الشهادة هو رمز التحقق، لا التوقيع، فهو صورة وليس توقيعًا رقميًا موثّقًا قانونيًا.
+
 ## English
 
 **Tawtheeq** is a free, open-source tool for training centers. Paste a list of participants and get print-ready certificates, each with a QR code that opens a page confirming it is genuine.
@@ -47,6 +51,8 @@ Issue course certificates in Arabic or English, and let anyone verify them with 
 - Revokes a certificate, so anyone who checks it sees that it is no longer valid
 - Exports names and codes to a CSV file that opens correctly in Excel
 - Changes the color, logo and signatory from the settings page
+- Takes your own certificate design: upload it as an image, then drag the name, course details and QR code into place
+- Adds signatures and stamps, drawn on screen or uploaded as an image
 
 ### Install
 
@@ -63,6 +69,8 @@ You need PHP 8.0 or newer with the `pdo_sqlite` and `mbstring` extensions.
 ### Privacy
 
 Anyone with a certificate's code can see the holder's name and course. Codes are random and impractical to guess, and no public page lists names.
+
+Anyone who opens a certificate can see and copy the signature image. The verification code is what proves a certificate is genuine. The signature is a picture, not a cryptographic or legally certified digital signature.
 
 ### Development
 

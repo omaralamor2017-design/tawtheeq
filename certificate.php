@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Tawtheeq\Qr;
 use Tawtheeq\Store;
+use Tawtheeq\Template;
 
 require __DIR__ . '/src/bootstrap.php';
 require __DIR__ . '/src/session.php';
@@ -38,9 +39,20 @@ $logo = store()->setting('logo');
 $signer = store()->setting('signer');
 $role = store()->setting('signer_role');
 
-$html = '<div class="toolbar"><button type="button" data-print>' . e(t('print')) . '</button><p>' . e(t('print_hint')) . '</p></div><main>';
+// Every certificate on one page belongs to one course, so they share a template.
+$template = $list[0]['template_id'] ? store()->template((int) $list[0]['template_id']) : null;
+
+$html = ($template !== null ? Template::css($template) : '') . '<div class="toolbar"><button type="button" data-print>' . e(t('print')) . '</button><p>' . e(t('print_hint')) . '</p></div><main>';
 foreach ($list as $c) {
     $l = $c['lang'];
+    if ($template !== null) {
+        $html .= Template::html($template, [
+            'name' => $c['name'], 'title' => $c['title'], 'hours' => $c['hours'] > 0 ? show_hours((int) $c['hours'], $l) : '',
+            'date' => show_date($c['completed_on'], $l), 'trainer' => $c['trainer'], 'org' => $org,
+            'code' => Store::formatCode($c['code']), 'qr' => Qr::svg(verify_url($c['code'])),
+        ], $l);
+        continue;
+    }
     $s = $text[$l];
     // Long names step down in size instead of wrapping over the text below.
     $len = mb_strlen($c['name']);
@@ -56,4 +68,4 @@ foreach ($list as $c) {
         . '<div class="check"><div>' . $s['scan'] . '<b dir="ltr">' . e(Store::formatCode($c['code'])) . '</b></div>' . Qr::svg(verify_url($c['code']), $s['scan']) . '</div></footer>'
         . '</div></article>';
 }
-page(count($list) === 1 ? $list[0]['name'] . ' - ' . $list[0]['title'] : $list[0]['title'], $html . '</main><script src="assets/app.js"></script>', 'sheet');
+page(count($list) === 1 ? $list[0]['name'] . ' - ' . $list[0]['title'] : $list[0]['title'], $html . '</main><script src="assets/editor.js"></script><script src="assets/app.js"></script>', 'sheet');

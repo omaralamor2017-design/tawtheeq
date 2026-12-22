@@ -1,7 +1,9 @@
 <?php
 declare(strict_types=1);
 
+use Tawtheeq\Qr;
 use Tawtheeq\Store;
+use Tawtheeq\Template;
 
 require __DIR__ . '/src/bootstrap.php';
 require __DIR__ . '/src/session.php';
@@ -13,6 +15,9 @@ if ($action !== '' && !csrf_ok()) {
     $action = '';
     $error = t('expired');
 }
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST === []) {
+    $error = t('too_big'); // PHP drops the whole form when it exceeds post_max_size
+}
 $isSetUp = store()->setting('password') !== '';
 $ip = $_SERVER['REMOTE_ADDR'] ?? '';
 
@@ -22,15 +27,24 @@ function field(string $name, string $label, string $value = '', string $attrs = 
         . ($hint !== '' ? '<small>' . e($hint) . '</small>' : '') . '</p>';
 }
 
-function admin_page(string $title, string $body, string $error = ''): never
+function template_select(int $selected = 0): string
+{
+    $html = '<option value="0">' . e(t('default_design')) . '</option>';
+    foreach (store()->templates() as $x) {
+        $html .= '<option value="' . (int) $x['id'] . '"' . ((int) $x['id'] === $selected ? ' selected' : '') . '>' . e($x['name']) . '</option>';
+    }
+    return '<select id="template" name="template">' . $html . '</select>';
+}
+
+function admin_page(string $title, string $body, string $error = '', string $class = ''): never
 {
     $other = lang() === 'ar' ? ['en', 'English'] : ['ar', 'العربية'];
-    $nav = logged_in() ? '<nav><a href="admin.php">' . e(t('courses')) . '</a><a href="admin.php?p=settings">' . e(t('settings')) . '</a>'
+    $nav = logged_in() ? '<nav><a href="admin.php">' . e(t('courses')) . '</a><a href="admin.php?p=templates">' . e(t('templates')) . '</a><a href="admin.php?p=settings">' . e(t('settings')) . '</a>'
         . '<form method="post" action="admin.php">' . csrf_field() . '<button class="link" name="action" value="logout">' . e(t('sign_out')) . '</button></form></nav>' : '';
     $flash = $_SESSION['flash'] ?? '';
     unset($_SESSION['flash']);
     page($title, '<header class="top"><span class="org"><bdi>' . e(store()->setting('org', 'Tawtheeq')) . '</bdi></span>' . $nav
-        . '<a href="admin.php?lang=' . $other[0] . '" lang="' . $other[0] . '">' . $other[1] . '</a></header><main class="admin"><h1><bdi>' . e($title) . '</bdi></h1>'
+        . '<a href="admin.php?lang=' . $other[0] . '" lang="' . $other[0] . '">' . $other[1] . '</a></header><main class="admin' . $class . '"><h1><bdi>' . e($title) . '</bdi></h1>'
         . ($error !== '' ? '<p class="notice bad" role="alert">' . e($error) . '</p>' : '')
         . ($flash !== '' ? '<p class="notice" role="status">' . e($flash) . '</p>' : '') . $body . '</main>');
 }
@@ -96,6 +110,7 @@ if ($action === 'add_course') {
     $date = DateTimeImmutable::createFromFormat('!Y-m-d', $post('completed_on'));
     if ($post('title') !== '' && $date !== false && $date->format('Y-m-d') === $post('completed_on')) {
         $id = store()->addCourse(mb_substr($post('title'), 0, 160), min(9999, (int) $post('hours')), $post('completed_on'), mb_substr($post('trainer'), 0, 120), $post('lang'));
+        store()->setCourseTemplate($id, (int) $post('template'));
         redirect('admin.php?course=' . $id);
     }
     $error = t('bad_course');
@@ -148,6 +163,52 @@ if (($_GET['p'] ?? '') === 'settings') {
         . '<button name="action" value="settings">' . e(t('save')) . '</button></form>', $error);
 }
 
+// Certificate templates
+if (($_GET['p'] ?? '') === 'templates') {
+    $items = '';
+    foreach (store()->templates() as $x) {
+        $items .= '<li><a href="admin.php?p=template&amp;id=' . (int) $x['id'] . '"><bdi>' . e($x['name']) . '</bdi></a></li>';
+    }
+    admin_page(t('templates'), ($items !== '' ? '<ul class="courses">' . $items . '</ul>' : '<p>' . e(t('no_templates')) . '</p>')
+        . '<p class="tools"><a class="button" href="admin.php?p=template">' . e(t('add_template')) . '</a></p>', $error);
+}
+
+if (($_GET['p'] ?? '') === 'template') {
+    $id = isset($_GET['id']) ? (int) $_GET['id'] : null;
+    $current = $id === null ? null : store()->template($id);
+    if ($id !== null && $current === null) {
+        redirect('admin.php?p=templates');
+    }
+    if ($action === 'delete_template' && $id !== null) {
+        store()->deleteTemplate($id);
+        redirect('admin.php?p=templates');
+    }
+    if ($action === 'save_template') {
+        $layout = Template::layout($post('layout'));
+        $image = $post('image') === '' ? '' : Template::image($post('image'));
+        if ($layout !== null && $image !== null && $post('name') !== '') {
+            $id = store()->saveTemplate($id, mb_substr($post('name'), 0, 80), $image, $layout);
+            $_SESSION['flash'] = t('saved');
+            redirect('admin.php?p=template&id=' . $id);
+        }
+        $error = t('bad_template');
+        $current = ['name' => $post('name'), 'image' => $image ?? '', 'layout' => $layout];
+    }
+    $config = [
+        'dir' => lang() === 'ar' ? 'rtl' : 'ltr',
+        'strings' => array_map(static fn (array $s): string => $s[lang() === 'ar' ? 0 : 1], array_filter(STRINGS, static fn (string $k): bool => str_starts_with($k, 'ed_'), ARRAY_FILTER_USE_KEY)),
+        'sample' => ['name' => t('sample_name'), 'title' => t('sample_title'), 'hours' => show_hours(30, lang()), 'date' => show_date(date('Y-m-d'), lang()),
+            'trainer' => t('sample_trainer'), 'org' => store()->setting('org'), 'code' => 'XXXX-XXXX-XXXX'],
+        'qr' => Qr::svg(rtrim(store()->setting('base_url'), '/') . '/'),
+    ];
+    admin_page(t($id === null ? 'add_template' : 'edit_template'), '<form method="post" class="card" data-editor data-config="' . e(json_encode($config, JSON_UNESCAPED_UNICODE)) . '">' . csrf_field()
+        . field('name', t('template_name'), $current['name'] ?? '', 'required maxlength="80"') . '<div data-mount></div>'
+        . '<input type="hidden" name="image" value="' . e($current['image'] ?? '') . '"><input type="hidden" name="layout" value="' . e(isset($current['layout']) ? json_encode($current['layout'], JSON_UNESCAPED_UNICODE) : '') . '">'
+        . '<button name="action" value="save_template">' . e(t('save_template')) . '</button></form>'
+        . ($id !== null ? '<form method="post" class="tools">' . csrf_field() . '<button class="link" name="action" value="delete_template">' . e(t('delete_template')) . '</button></form>' : '')
+        . '<script src="assets/editor.js"></script><script src="assets/app.js"></script>', $error, ' wide');
+}
+
 // One course
 $course = isset($_GET['course']) ? store()->course((int) $_GET['course']) : null;
 if ($course !== null) {
@@ -160,6 +221,10 @@ if ($course !== null) {
         } catch (LengthException) {
             $error = t('too_many');
         }
+    } elseif ($action === 'set_template') {
+        store()->setCourseTemplate($id, (int) $post('template'));
+        $_SESSION['flash'] = t('saved');
+        redirect('admin.php?course=' . $id);
     } elseif ($action === 'revoke' || $action === 'restore') {
         store()->setRevoked((int) $post('id'), $action === 'revoke');
         redirect('admin.php?course=' . $id);
@@ -188,6 +253,7 @@ if ($course !== null) {
             . '<button class="link" name="action" value="' . ($off ? 'restore' : 'revoke') . '">' . e(t($off ? 'restore' : 'revoke')) . '</button></form></td></tr>';
     }
     admin_page($course['title'], '<p class="meta">' . e(show_date($course['completed_on'], lang())) . ($course['hours'] > 0 ? ' · ' . e(show_hours((int) $course['hours'], lang())) : '') . '</p>'
+        . '<form method="post" class="pick">' . csrf_field() . '<label for="template">' . e(t('template')) . '</label>' . template_select((int) $course['template_id']) . '<button class="plain" name="action" value="set_template">' . e(t('apply')) . '</button></form>'
         . '<form method="post" class="card">' . csrf_field() . '<p class="field"><label for="names">' . e(t('names')) . '</label><textarea id="names" name="names" rows="6" required>' . e($post('names')) . '</textarea><small>' . e(t('names_hint')) . '</small></p>'
         . '<button name="action" value="issue">' . e(t('issue')) . '</button></form>'
         . ($rows !== '' ? '<p class="tools"><a class="button" href="certificate.php?course=' . $id . '">' . e(t('print_all')) . '</a><a href="admin.php?course=' . $id . '&amp;csv=1">' . e(t('export')) . '</a></p>'
@@ -206,4 +272,5 @@ admin_page(t('courses'), ($items !== '' ? '<ul class="courses">' . $items . '</u
     . '<div class="pair">' . field('hours', t('hours'), $post('hours'), 'type="number" min="0" max="9999"') . field('completed_on', t('completed_on'), $post('completed_on') ?: date('Y-m-d'), 'type="date" required') . '</div>'
     . field('trainer', t('trainer'), $post('trainer'), 'maxlength="120"')
     . '<p class="field"><label for="lang">' . e(t('cert_lang')) . '</label><select id="lang" name="lang"><option value="ar">العربية</option><option value="en">English</option></select></p>'
+    . '<p class="field"><label for="template">' . e(t('template')) . '</label>' . template_select() . '</p>'
     . '<button name="action" value="add_course">' . e(t('add_course')) . '</button></form>', $error);
