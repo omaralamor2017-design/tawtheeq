@@ -33,8 +33,14 @@ final class Store
                 code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
                 issued_at TEXT NOT NULL, revoked_at TEXT);
              CREATE INDEX IF NOT EXISTS certificates_course ON certificates(course_id);
+             CREATE TABLE IF NOT EXISTS templates (
+                id INTEGER PRIMARY KEY, name TEXT NOT NULL, image TEXT NOT NULL, layout TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS attempts (ip TEXT NOT NULL, at INTEGER NOT NULL);'
         );
+        // Added in 0.2.0: databases created by 0.1.0 lack this column.
+        if (!in_array('template_id', array_column($this->run('PRAGMA table_info(courses)')->fetchAll(), 'name'), true)) {
+            $this->db->exec('ALTER TABLE courses ADD COLUMN template_id INTEGER');
+        }
     }
 
     public function setting(string $name, string $default = ''): string
@@ -56,6 +62,43 @@ final class Store
             [$title, max(0, $hours), $date, $trainer, $lang === 'en' ? 'en' : 'ar', gmdate('c')]
         );
         return (int) $this->db->lastInsertId();
+    }
+
+    /** @return array<int, array{id: int, name: string}> */
+    public function templates(): array
+    {
+        return $this->run('SELECT id, name FROM templates ORDER BY name')->fetchAll();
+    }
+
+    /** @return array<string, mixed>|null template with its layout decoded */
+    public function template(int $id): ?array
+    {
+        $t = $this->run('SELECT * FROM templates WHERE id = ?', [$id])->fetch();
+        return $t === false ? null : ['layout' => json_decode($t['layout'], true)] + $t;
+    }
+
+    /** @param array<string, mixed> $layout validated by Template::layout() */
+    public function saveTemplate(?int $id, string $name, string $image, array $layout): int
+    {
+        $json = json_encode($layout, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        if ($id !== null) {
+            $this->run('UPDATE templates SET name = ?, image = ?, layout = ? WHERE id = ?', [$name, $image, $json, $id]);
+            return $id;
+        }
+        $this->run('INSERT INTO templates (name, image, layout) VALUES (?, ?, ?)', [$name, $image, $json]);
+        return (int) $this->db->lastInsertId();
+    }
+
+    /** Courses that used the template go back to the built-in design. */
+    public function deleteTemplate(int $id): void
+    {
+        $this->run('UPDATE courses SET template_id = NULL WHERE template_id = ?', [$id]);
+        $this->run('DELETE FROM templates WHERE id = ?', [$id]);
+    }
+
+    public function setCourseTemplate(int $courseId, int $templateId): void
+    {
+        $this->run('UPDATE courses SET template_id = (SELECT id FROM templates WHERE id = ?) WHERE id = ?', [$templateId, $courseId]);
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -128,7 +171,7 @@ final class Store
         if (strlen($code) !== self::CODE_LENGTH) {
             return null;
         }
-        return $this->run('SELECT x.*, c.title, c.hours, c.completed_on, c.trainer, c.lang
+        return $this->run('SELECT x.*, c.title, c.hours, c.completed_on, c.trainer, c.lang, c.template_id
             FROM certificates x JOIN courses c ON c.id = x.course_id WHERE x.code = ?', [$code])->fetch() ?: null;
     }
 

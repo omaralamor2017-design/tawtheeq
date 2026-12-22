@@ -10,6 +10,7 @@ if (PHP_VERSION_ID < 80000 || !extension_loaded('pdo_sqlite') || !extension_load
 
 require_once __DIR__ . '/Store.php';
 require_once __DIR__ . '/Qr.php';
+require_once __DIR__ . '/Template.php';
 require_once __DIR__ . '/strings.php';
 
 const DATA_DIR = __DIR__ . '/../data';
