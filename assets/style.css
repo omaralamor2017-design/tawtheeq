@@ -88,3 +88,40 @@ tbody tr{border-block-start:1px solid var(--line)}
 
 @page{size:A4 landscape;margin:0}
 @media print{.toolbar{display:none}body{background:#fff}.sheet main{padding:0;overflow:visible}.certificate{margin:0;break-after:page}.certificate:last-child{break-after:auto}}
+
+/* Uploaded templates and their editor */
+.certificate.custom{display:block;position:relative;background:#fff center/contain no-repeat}
+.certificate.portrait{width:210mm;height:296.5mm}
+.el{position:absolute;line-height:1.45;overflow-wrap:anywhere}
+.el span{unicode-bidi:isolate}.el.fit{white-space:nowrap;overflow-wrap:normal}.el.fit span{display:inline-block}
+.el svg,.el img{display:block;width:100%;height:auto}
+main.admin.wide{max-width:75rem}
+.ed-top{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin-block:1rem}
+.file{position:relative;overflow:hidden;cursor:pointer}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.file:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+button.plain,.button.plain{background:#e4e7ee;color:var(--ink);padding:.5rem 1rem;font-weight:400}
+button:disabled{opacity:.45;cursor:default}
+.ed-stage{overflow:hidden;border:1px solid var(--line);background:#fff}
+.ed-stage .certificate{margin:0}
+.ed-stage .el{cursor:move;touch-action:none;user-select:none;outline:1px dashed #8a92a3}
+.ed-stage .el.on{outline:2px solid #1a5fd0}
+.ed-stage .el img{pointer-events:none}
+.grip{display:none;position:absolute;right:-10px;bottom:-10px;width:22px;height:22px;border:3px solid #fff;border-radius:50%;background:#1a5fd0;cursor:ew-resize;touch-action:none}
+.on .grip{display:block}
+.centered::after{content:"";position:absolute;inset-block:0;left:50%;border-left:2px dashed #1a5fd0}
+.ed-panel{display:flex;flex-wrap:wrap;align-items:end;gap:.8rem 1rem;min-height:5.6rem;padding:1rem;background:#f5f6f9;border:1px solid var(--line);border-block-start:0}
+.ed-panel strong{align-self:center}.ed-panel p{margin:0;align-self:center;color:var(--soft)}
+.ed-panel label:not(.tick){display:grid;font-size:.9rem}.ed-panel .wide{flex:1 1 100%}
+.ed-panel input[type=number]{width:5.5rem}.ed-panel select{width:auto}.ed-panel .tick{align-self:center}
+fieldset{margin:1.25rem 0 0;padding:1rem;border:1px solid var(--line);border-radius:4px}
+legend{padding-inline:.4rem;font-weight:600}
+.ed-add{display:flex;flex-wrap:wrap;gap:.5rem}.ed-add [data-undo]{margin-inline-start:auto}
+.ed-sign{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1.25rem}
+.ed-sign>div{display:grid;gap:.6rem;align-content:start;justify-items:start}
+.ed-pad canvas{width:100%;height:auto;border:1px solid #8a92a3;border-radius:4px;background:#fff;cursor:crosshair;touch-action:none}
+.ed-pad div{display:flex;gap:1rem}
+.notice.warn{margin-block-start:1.25rem;background:#fbf0d9;color:#6b4700}
+[data-editor]>button{margin-block-start:1.25rem}
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-block-end:1.25rem}.pick select{width:auto;max-width:100%}
+@media(max-width:600px){.ed-stage .el.on .grip{transform:scale(1.8)}}
