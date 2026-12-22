@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli') {
 
 use Tawtheeq\Qr;
 use Tawtheeq\Store;
+use Tawtheeq\Template;
 
 require __DIR__ . '/../src/bootstrap.php';
 
@@ -53,6 +54,25 @@ for ($i = 0; $i < 8; $i++) {
 }
 check('blocks after 8 failed logins', $s->loginBlocked('10.0.0.1'));
 check('does not block other addresses', !$s->loginBlocked('10.0.0.2'));
+
+$png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+check('accepts a real PNG', Template::image($png) === $png);
+check('rejects SVG', Template::image('data:image/svg+xml;base64,' . base64_encode('<svg/>')) === null);
+check('rejects a file that only claims to be PNG', Template::image('data:image/png;base64,' . base64_encode('<script>')) === null);
+$layout = Template::layout((string) json_encode(['orient' => 'x', 'items' => [
+    ['type' => 'name', 'x' => -5, 'y' => 500, 'w' => 50, 'size' => 900, 'color' => 'red;}', 'font' => 'evil', 'align' => 'x', 'extra' => 1],
+    ['type' => 'text', 'x' => 1, 'y' => 1, 'w' => 9, 'text' => '{title} <b>'], ['type' => 'sign', 'x' => 1, 'y' => 1, 'w' => 9, 'img' => $png],
+]]));
+check('layout values are clamped and cleaned', $layout['items'][0] == ['type' => 'name', 'x' => 0, 'y' => 98, 'w' => 50, 'size' => 90, 'color' => '#1d2433', 'font' => 'plex', 'align' => 'center', 'bold' => false]);
+check('rejects unknown element types', Template::layout('{"items":[{"type":"script"}]}') === null);
+$tid = $s->saveTemplate(null, 'قالب', $png, $layout);
+$s->setCourseTemplate($id, $tid);
+$html = Template::html($s->template($tid), ['name' => 'أ', 'title' => '<i>', 'hours' => '', 'date' => '', 'trainer' => '', 'org' => '', 'code' => '', 'qr' => ''], 'ar');
+check('placeholders are filled and escaped', str_contains($html, '&lt;i&gt; &lt;b&gt;'));
+$s->deleteTemplate($tid);
+check('deleting a template resets its courses', $s->course($id)['template_id'] === null);
+$s->setCourseTemplate($id, 999);
+check('a missing template is ignored', $s->course($id)['template_id'] === null);
 
 check('Arabic hours: 2', show_hours(2, 'ar') === 'ساعتين تدريبيتين');
 check('Arabic hours: 5', show_hours(5, 'ar') === '5 ساعات تدريبية');
